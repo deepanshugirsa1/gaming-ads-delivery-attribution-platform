@@ -20,3 +20,9 @@ quality_report.json
 anomaly_report.json
 lint_report.json
 attribution_validation.json
+identity_validation.json
+game_intel_validation.json
+
+# Tableau extracts are generated from the marts by
+# scripts/export_tableau_extracts.py. Regenerated output, not source.
+tableau/extracts/*.csv

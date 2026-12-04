@@ -27,7 +27,24 @@ models:
         tests: [not_null]
 
   - name: mart_server_health
-    description: "[WIP] Server-level engagement rollups; weekly grain pending."
+    description: >
+      Server health at (server_id, week_start_date): weekly activity, active members,
+      members joined, week-over-week growth and weeks since last active. Every server
+      appears in every week, so a dormant week is a zero row rather than a missing one.
+      The earlier invented composite engagement score has been removed in favour of the
+      component counts.
     columns:
       - name: server_id
-        tests: [unique, not_null]
+        tests: [not_null]
+      - name: week_start_date
+        tests: [not_null]
+      - name: messages
+        tests: [not_null, non_negative]
+      - name: voice_sessions
+        tests: [not_null, non_negative]
+      - name: members_joined
+        tests: [not_null, non_negative]
+      - name: activity_events
+        tests: [not_null, non_negative]
+      - name: is_active_week
+        tests: [not_null]

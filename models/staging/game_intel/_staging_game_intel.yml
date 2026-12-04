@@ -1,0 +1,60 @@
+version: 2
+
+models:
+  - name: stg_game_intel_catalog
+    description: >
+      The third-party provider's game catalogue, one row per game and platform it
+      tracks. Typed and normalised only; no filtering. Includes games nobody on our
+      platform plays, because dropping them here would hide the provider's coverage
+      from every downstream coverage measure.
+    columns:
+      - name: provider_game_key
+        description: The provider's identifier for the game. Not our game_id.
+        tests: [not_null]
+      - name: provider_game_name_normalized
+        description: >
+          Lowercased, alphanumerics only. The deterministic half of the match rule;
+          the curated half lives in seeds/game_intel_game_aliases.csv.
+        tests: [not_null]
+      - name: platform
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['pc', 'ios', 'android']
+
+  - name: stg_game_intel_market_daily
+    description: >
+      Daily market estimates as published, including every restatement. One row per
+      snapshot_id, which means several rows per (snapshot_date, game, country,
+      platform) once a day has been revised. Deduplication to the current revision
+      happens in int_game_intel_current, not here, so the full publication history
+      stays queryable and a restatement can be explained after the fact.
+    columns:
+      - name: snapshot_id
+        tests: [not_null, unique]
+      - name: snapshot_date
+        tests: [not_null]
+      - name: provider_game_key
+        tests: [not_null]
+      - name: country
+        tests: [not_null]
+      - name: revision
+        tests: [not_null, non_negative]
+      - name: est_dau
+        tests: [not_null, non_negative]
+      - name: est_downloads
+        tests: [not_null, non_negative]
+      - name: category_rank
+        description: >
+          Rank within genre, country, platform and day. Nullable: the provider's 0
+          sentinel for "unranked" is converted to null in staging.
+        tests:
+          - non_negative
+      - name: estimate_basis
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['observed', 'modeled']
+      - name: publish_lag_hours
+        description: Hours between the snapshot date and the row actually arriving.
+        tests: [not_null, non_negative]

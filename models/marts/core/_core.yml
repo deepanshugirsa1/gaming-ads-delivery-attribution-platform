@@ -38,7 +38,13 @@ models:
         tests: [not_null]
 
   - name: fct_game_sessions
-    description: "[WIP] One row per game session with duration and completion flag."
+    description: >
+      One row per game session with duration, completion flag, player country and
+      signup platform, account age at session, and a length bucket whose thresholds
+      live in dbt_project.yml. signup_platform is the platform the account was
+      created on, not the platform the session was played on -- the latter is not
+      collected, and the column is named so nobody joins market data at platform
+      grain and inherits precision that was never measured.
     columns:
       - name: game_session_id
         tests: [unique, not_null]

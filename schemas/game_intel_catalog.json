@@ -1,0 +1,37 @@
+[
+  {
+    "name": "provider_game_key",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "provider_game_name",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "publisher_name",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "genre",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "platform",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "first_tracked_date",
+    "type": "DATE",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "provider_ingest_ts",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE"
+  }
+]

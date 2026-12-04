@@ -120,9 +120,39 @@ named model so the raw duplicate rate stays measurable. Orphan clicks — clicks
 impression was never logged — are kept and flagged, because an inner join would make a
 real tracking bug disappear from every number at once.
 
+**A third-party estimate is not an event, and the feed is modelled accordingly.** The
+market feed restates about a fifth of its rows — the same game-country-day arrives again
+with a higher revision number, never as an update — so `int_game_intel_current` keeps the
+latest revision and carries `first_published_est_dau` and `restatement_pct` beside it,
+because "how far has this day moved since we first reported it" is the only honest answer
+to how much weight a recent estimate can bear. A revision can land 21 days late, which is
+what sets the lookback and the freshness SLA rather than taste. Revenue is withheld on
+modelled rows, so `est_revenue_usd` stays null and a test fails if anything downstream
+coalesces it to zero: null means not published, zero means published and zero, and
+confusing the two understates every revenue roll-up by the modelled share in a way no
+range check would ever flag.
+
+**Game identity is resolved by a rule plus a reviewed list, never a similarity score.**
+The provider knows "Counter-Strike 2"; we know `cs2`. A deterministic normalisation
+reaches the titles whose slug is just the name, and a committed crosswalk with a written
+reason per row reaches the abbreviations. A fuzzy matcher would also resolve `league` to
+"Legends of Runeterra" on a bad day, and nobody could tell which matches were earned.
+Both unmatched populations are kept: titles the provider tracks that nobody here plays,
+and activity we cannot benchmark. Those two are the coverage story, and an inner join
+would delete both while making every coverage percentage read as 100%.
+
+**The reach table fans out, and the test says which direction.** Each impression is
+attributed to every game its viewer played that day, so impressions summed across games
+exceed total impressions. Correct for "reach by game", wrong for "impressions served".
+`tests/assert_game_reach_fans_out_not_up.sql` asserts both bounds — not below
+attributable delivery, not above impressions times distinct games — so the fan-out stays
+a known property instead of becoming a duplication bug nobody notices. The measured
+factor is 1.08x, which is reported by the validator so the bound cannot pass by being
+trivially loose.
+
 **Portability is enforced, not hoped for.** `cast(x as varchar)` runs on DuckDB and
 fails on BigQuery. `EXTRACT(DAYOFWEEK)` runs on both and returns *different numbers*.
-`scripts/lint_project.py` scans for every construct of that kind, then compiles all 70
+`scripts/lint_project.py` scans for every construct of that kind, then compiles all 107
 SQL files through Jinja against both targets. Money uses a `decimal6()` macro because
 DuckDB's bare `NUMERIC` is `DECIMAL(18,3)` and would round a $0.00420 CPM impression to
 $0.004 — a 5% spend error appearing only on the local target.
@@ -135,13 +165,14 @@ $0.004 — a 5% spend error appearing only on the local target.
 |---|---|
 | `scripts/validate_generated_data.py` | 43 checks on the generated feeds before the warehouse sees them: referential integrity, auction mechanics, targeting enforcement, and that every planted failure mode is actually present at its planted rate |
 | dbt schema tests | uniqueness, nullability, referential integrity, accepted values, non-negativity |
-| 22 singular tests | cross-model invariants: spend reconciliation, hourly against daily, one attributed touchpoint per conversion, multi-touch credit summing to one, cross-advertiser credit, window compliance, feature leakage, label maturity |
+| 28 singular tests | cross-model invariants: spend reconciliation, hourly against daily, one attributed touchpoint per conversion, multi-touch credit summing to one, cross-advertiser credit, window compliance, feature leakage, label maturity, market-revision grain, engagement-to-market join overlap, unmatched-game preservation, withheld-revenue nulls, reach fan-out bounds, weekly server grain |
 | `mart_ads_pipeline_health` | per-feed volume, duplicate rate and arrival lag against an SLA registry |
 | `mart_ml_feature_health_daily` | per-feature null rate, distribution and drift against its own trailing baseline |
 | `scripts/quality_gate.py` | ten gates over those marts plus dbt's own test results; writes a report and exits non-zero |
 | `scripts/detect_anomalies.py` | robust anomaly detection on daily delivery series, weekday/weekend matched |
 | `scripts/validate_attribution.py` | the derived attribution against generator ground truth, which the models cannot see |
 | `scripts/validate_identity.py` | identity resolution precision against ground truth, per method; deterministic must be exact |
+| `scripts/validate_game_intel.py` | the market feed against its manifest, and re-derives revision dedupe, entity resolution and the reach fan-out bounds in pandas, outside dbt |
 
 A note on two of those, because the method matters more than the existence.
 
@@ -178,8 +209,13 @@ described* rewarded ad products — a seconds-threshold video, a completion-gate
 reservation buy, playtime quests. Nothing here reflects any company's internal systems,
 schemas or logic.
 
-**Shaped like, not integrated with.** The two postback feeds are modelled on the shape of
-published MMP contracts — late delivery, retransmission, identifier loss, attribution
+**Shaped like, not integrated with.** The market-intelligence feed is modelled on the
+*shape* of a third-party game-metrics product — daily download, audience and revenue
+estimates per game, country and platform, with restatements, modelled-versus-observed
+confidence, withheld revenue and ragged coverage. It is **not** an integration with
+SensorTower, data.ai, Newzoo or any other provider, and no vendor data appears here. What
+the project demonstrates is handling that contract's failure modes. The same applies to
+the two postback feeds, which are modelled on the shape of published MMP contracts — late delivery, retransmission, identifier loss, attribution
 disagreement. They are **not** an integration with AppsFlyer, Gamesight, Adjust, Singular
 or any other vendor, and nothing here has ever talked to one. What the project
 demonstrates is handling those contracts' failure modes.
@@ -187,16 +223,23 @@ demonstrates is handling those contracts' failure modes.
 **Scale.** Tens of millions of rows at `--scale 20`, measured. Not billions, and the
 figures in this README are whatever the last run actually produced.
 
+**Specified, not built.** `tableau/dashboard_spec.md` is a complete build spec for the
+Tableau workbook — every sheet, shelf, field and caption, all referencing columns that
+exist in the exported extracts. The workbook itself is not in this repo, because a
+`.twbx` is a binary nobody can review in a diff. `scripts/export_tableau_extracts.py`
+produces the four CSVs it reads. When a published workbook exists, its link goes here and
+this paragraph changes.
+
 **Not yet verified.** `orchestration/definitions.py` is written against the dagster-dbt
 API but has not been executed. It is excluded from CI and from every claim made here
 until `dagster dev` has run it.
 
 <!-- STATS:START -->
-**Last `dbt build`** — target `duckdb`, dbt 1.8.7, 2026-11-25T02:19:50.667814Z
+**Last `dbt build`** — target `duckdb`, dbt 1.8.7, 2026-12-04T06:10:39.502671Z
 
-- `PASS=541` of 541 nodes, `FAIL=0`, `WARN=0`, `SKIP=0`
-- 70 models, 465 tests, 6 seeds, 657s wall clock
-- lint: 70 models, 22 singular tests, DAG depth 11, 0 problems
+- `PASS=655` of 655 nodes, `FAIL=0`, `WARN=0`, `SKIP=0`
+- 79 models, 569 tests, 7 seeds, 220s wall clock
+- lint: 79 models, 28 singular tests, DAG depth 11, 0 problems
 
 **Generated feeds** — scale 4.0, seed 42, 10,822,555 rows total
 
@@ -217,7 +260,7 @@ until `dagster dev` has run it.
 - generated-data checks: 43 run, 0 failed
 - quality gate: **PASS** (0 errors, 3 warnings)
 
-<sub>Block written by `scripts/update_readme_stats.py` at 2026-11-25 02:20 UTC. No number here is typed by hand.</sub>
+<sub>Block written by `scripts/update_readme_stats.py` at 2026-12-04 06:10 UTC. No number here is typed by hand.</sub>
 <!-- STATS:END -->
 
 ---
@@ -231,13 +274,16 @@ pip install -r requirements.txt
 
 python generate_events.py                      # engagement seeds (committed; optional)
 python generate_ads_events.py --scale 4        # ad feeds -> data/ads/
+python generate_game_intel.py --seed 42        # market feed -> data/game_intel/
 python scripts/validate_generated_data.py      # check the feeds before building
+python scripts/validate_game_intel.py          # check the market feed and its logic
 
 dbt build --profiles-dir .                     # every model, seed and test
 
 python scripts/validate_attribution.py         # derived attribution vs ground truth
 python scripts/quality_gate.py                 # pipeline health gates
 python scripts/detect_anomalies.py             # delivery anomalies
+python scripts/export_tableau_extracts.py      # extracts -> tableau/extracts/
 python scripts/update_readme_stats.py          # refresh the block above
 ```
 
@@ -252,6 +298,7 @@ gcloud auth application-default login
 export BIGQUERY_PROJECT=your-project-id
 
 python generate_ads_events.py --scale 4
+python generate_game_intel.py --seed 42
 ./scripts/load_bigquery.sh                     # explicit schemas from schemas/*.json
 dbt build --profiles-dir . --target bigquery
 ```
@@ -265,7 +312,7 @@ Full walkthrough, cost estimates and the free-tier limits in
 
 ```
 models/
-  staging/            6 engagement + 9 ad feeds, typed and renamed, no business logic
+  staging/            6 engagement + 9 ad + 2 market feeds, typed and renamed, no business logic
   intermediate/       sessionization, deduplication, click validation, as-of aggregates,
                       attribution candidates and ranking
   marts/
@@ -279,14 +326,18 @@ models/
     ads_measurement/  parity, partner health, window sensitivity, multi-touch, pipeline health
     ads_ml/           ranking features, labels, training set, feature health, skew
     ads_identity/     device-to-person graph, resolution coverage, attribution impact
-macros/               cross-warehouse helpers: ads_raw, safe_div, pctl, decimal6
+    game_intel/       third-party market estimates, entity-resolution coverage, engagement
+                      against market, ad reach by game, feed reportability
+macros/               cross-warehouse helpers: ads_raw, game_intel_raw, safe_div, pctl,
+                      decimal6, normalize_game_name
 tests/                singular tests asserting cross-model invariants
 scripts/              generation checks, lint, quality gate, anomaly detection,
                       attribution validation, BigQuery loader
 schemas/              BigQuery JSON schema per feed: the data contract, committed
+tableau/              extract hand-off and the dashboard build spec
 orchestration/        Dagster asset graph (not yet verified)
 docs/                 metric definitions, attribution spec, ML spec, quality and SLA,
-                      BigQuery runbook, full model walkthrough
+                      BigQuery runbook, model walkthrough, identity spec, market feed spec
 ```
 
 ---

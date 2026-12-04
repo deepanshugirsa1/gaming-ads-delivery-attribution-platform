@@ -38,13 +38,27 @@ jobs:
       - name: Self-test the anomaly detector
         run: python scripts/detect_anomalies.py --self-test
 
+      # The market-feed checks are fixture-based too: they prove the revision dedupe
+      # and the name normalisation fail when they should, so an edit that loosens
+      # either one cannot pass by simply not being exercised.
+      - name: Self-test the market-feed validator
+        run: python scripts/validate_game_intel.py --self-test
+
       # Reduced scale keeps CI minutes sane. The planted anomaly rates are unchanged,
       # so every failure mode is still exercised -- there is just less of each.
       - name: Generate ad event feeds
         run: python generate_ads_events.py --scale 0.5 --seed 42
 
+      # The market feed is generated over the same window as the engagement seeds, so
+      # it has to exist before dbt build -- its staging models read it as a source.
+      - name: Generate third-party market feed
+        run: python generate_game_intel.py --seed 42
+
       - name: Validate generated data
         run: python scripts/validate_generated_data.py
+
+      - name: Validate market feed against its manifest
+        run: python scripts/validate_game_intel.py
 
       - name: dbt build (DuckDB)
         run: dbt build --profiles-dir . --target duckdb
@@ -60,6 +74,11 @@ jobs:
 
       - name: Detect delivery anomalies
         run: python scripts/detect_anomalies.py
+
+      # Proves the BI hand-off still works against the built marts. A renamed column
+      # breaks the dashboard, and this is where that should surface -- not in Tableau.
+      - name: Export Tableau extracts
+        run: python scripts/export_tableau_extracts.py --target duckdb
 
       - name: Upload reports
         if: always()

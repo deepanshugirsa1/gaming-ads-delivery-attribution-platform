@@ -135,6 +135,21 @@ class Stub:
             return f"`proj.{self.vars['ads_raw_dataset']}.{table_name}`"
         return f"read_csv_auto('{self.vars['ads_raw_path']}/{table_name}/*.csv.gz', all_varchar=true)"
 
+    def game_intel_raw(self, table_name):
+        if self.target_type == "bigquery":
+            return f"`proj.{self.vars['game_intel_raw_dataset']}.{table_name}`"
+        return (
+            f"read_csv_auto('{self.vars['game_intel_raw_path']}/{table_name}/*.csv.gz', "
+            "all_varchar=true)"
+        )
+
+    def normalize_game_name(self, column_name):
+        # Mirrors macros/game_intel.sql. The regex flag argument differs between
+        # the two engines, which is the whole reason the macro exists.
+        if self.target_type == "bigquery":
+            return f"regexp_replace(lower({column_name}), r'[^a-z0-9]', '')"
+        return f"regexp_replace(lower({column_name}), '[^a-z0-9]', '', 'g')"
+
 
 def build_env(target_type: str, project_vars: dict, refs_seen: list):
     stub = Stub(target_type, project_vars)
@@ -179,6 +194,8 @@ def build_env(target_type: str, project_vars: dict, refs_seen: list):
         pctl=stub.pctl,
         decimal6=stub.decimal6,
         ads_raw=stub.ads_raw,
+        game_intel_raw=stub.game_intel_raw,
+        normalize_game_name=stub.normalize_game_name,
         log=lambda *a, **k: "",
         run_query=lambda *a, **k: None,
     )

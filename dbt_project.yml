@@ -24,6 +24,17 @@ vars:
   # Attribution windows, in days, measured from touchpoint to conversion.
   # These are the windows the reported numbers use.
   click_window_days: 7
+
+  # Game-session length buckets, in minutes. These were the open question in the
+  # TODO that sat on fct_game_sessions: the thresholds are a product judgement,
+  # not a statistical one, so they belong in version control where the judgement
+  # is reviewable rather than inside a case statement.
+  #
+  # Set from the observed distribution: a session under 5 minutes is usually a
+  # launch-and-quit, and the 60-minute line is roughly the p90 of completed
+  # sessions in this dataset.
+  session_short_max_minutes: 5
+  session_long_min_minutes: 60
   view_window_days: 1
 
   # Candidate touchpoints are collected at the WIDEST window we ever want to report
@@ -81,6 +92,43 @@ vars:
   # Where the generated raw ad feeds live. On BigQuery this is a dataset loaded
   # by scripts/load_bigquery.sh; on DuckDB it is a local folder of gzipped CSV.
   ads_raw_dataset: ads_raw
+
+  # ---------------------------------------------------------------------
+  # Third-party game market intelligence (SensorTower-shaped feed).
+  # See docs/10_game_intel_spec.md.
+  # ---------------------------------------------------------------------
+
+  # Where the generated market feed lives, mirroring the ad feeds above.
+  game_intel_raw_dataset: game_intel_raw
+  game_intel_raw_path: "data/game_intel"
+
+  # Freshness, measured against the latest publication the pipeline has seen
+  # rather than against wall-clock time -- the dataset is historical, so a
+  # clock-based check would report every row as permanently stale. The provider
+  # publishes a revision up to 21 days after the snapshot date, so a snapshot
+  # day sitting more than that far behind the newest publication in the feed is
+  # genuinely behind rather than merely old.
+  game_intel_freshness_sla_hours: 552
+
+  # Reportability thresholds for a market snapshot day. Both are judgements, and
+  # they live here so the judgement is reviewable rather than resident in the
+  # head of whoever is reading the dashboard.
+  #
+  # A day where more than a third of rows are the provider's model output, or
+  # where more than a third withhold revenue, is published with a caveat rather
+  # than used to settle an argument about spend.
+  game_intel_max_modeled_pct: 33
+  game_intel_max_withheld_revenue_pct: 33
+
+  # Floor for the engagement-to-market join, as a percentage of game-country-days
+  # that have our own activity in a country the provider covers.
+  #
+  # The feed plants a ~6% coverage gap, so a correct join lands near 94%. Set to 80
+  # to leave room for that gap and for genuine publication lag without tolerating a
+  # drifted key: a case or type mismatch on any join column drops this to 0, which is
+  # exactly the failure the floor exists to catch, and the one that shipped green.
+  game_intel_min_join_match_pct: 80
+
   ads_raw_path: "data/ads"
 
   # Minimum confidence before a probabilistic identity match is used for
@@ -108,12 +156,18 @@ models:
       +schema: staging
       ads:
         +schema: staging
+      # game-intel staging
+      game_intel:
+        +schema: staging
     intermediate:
       +materialized: view
       +schema: intermediate
       ads:
         +schema: intermediate
       identity:
+        +schema: intermediate
+      # game-intel intermediate
+      game_intel:
         +schema: intermediate
     marts:
       +materialized: table
@@ -128,10 +182,18 @@ models:
         +schema: ads_ml
       ads_identity:
         +schema: ads_identity
+      # game-intel marts
+      game_intel:
+        +schema: game_intel
 
 seeds:
   gaming_ads_platform:
     +schema: raw
+    game_intel_game_aliases:
+      +schema: raw
+      +column_types:
+        internal_game_id: string
+        provider_game_key: string
     raw_users:
       +column_types:
         user_id: string

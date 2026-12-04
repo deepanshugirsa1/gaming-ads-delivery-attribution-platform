@@ -1,0 +1,136 @@
+version: 2
+
+models:
+  - name: mart_game_market_daily
+    description: >
+      Current-revision market estimates per game, country, platform and day, with
+      our internal game_id attached where one resolves. Games the provider tracks
+      that we do not carry are retained with a null internal_game_id.
+    columns:
+      - name: snapshot_id
+        tests: [not_null, unique]
+      - name: snapshot_date
+        tests: [not_null]
+      - name: provider_game_key
+        tests: [not_null]
+      - name: country
+        tests: [not_null]
+      - name: platform
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['pc', 'ios', 'android']
+      - name: est_dau
+        tests: [not_null, non_negative]
+      - name: est_downloads
+        tests: [not_null, non_negative]
+      - name: est_revenue_usd
+        description: >
+          Nullable. Null means the provider withheld revenue for a modelled row,
+          not that revenue was zero.
+        tests: [non_negative]
+      - name: category_rank
+        description: Nullable; the provider's 0 sentinel becomes null in staging.
+        tests: [non_negative]
+      - name: match_method
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['exact_normalized', 'alias', 'unmatched']
+
+  - name: mart_game_intel_match_coverage
+    description: >
+      Match rate by side and method, reported as both entity counts and the
+      activity behind them, because a single match percentage hides whether the
+      misses are long-tail titles or real volume.
+    columns:
+      - name: match_side
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['matched', 'internal_only', 'provider_only']
+      - name: game_entities
+        tests: [not_null, non_negative]
+      - name: session_events
+        tests: [not_null, non_negative]
+
+  - name: mart_game_engagement_vs_market
+    description: >
+      Internal engagement beside the provider's market estimate per game, country
+      and day. Full outer joined on purpose: a day with sessions and no estimate is
+      a coverage gap, and a day with an estimate and no sessions is a market we have
+      no presence in. Both are retained and labelled by coverage_status.
+    columns:
+      - name: activity_date
+        tests: [not_null]
+      - name: internal_game_id
+        tests: [not_null]
+      - name: country
+        tests: [not_null]
+      - name: sessions
+        tests: [not_null, non_negative]
+      - name: players
+        tests: [not_null, non_negative]
+      - name: playtime_minutes
+        tests: [not_null, non_negative]
+      - name: platform_share_of_market_pct
+        description: >
+          Null, never zero, when the provider published no estimate for the day.
+          Zero would read as "no penetration"; null reads as "not measured".
+        tests: [non_negative]
+      - name: coverage_status
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['both', 'internal_only_no_market_estimate', 'market_only_no_internal_activity']
+
+  - name: mart_ads_game_audience_reach
+    description: >
+      Ad delivery, quest outcomes and attributed conversions attributed to the games
+      the exposed users play, beside the market estimate for those games. The source
+      table for the Tableau dashboard. Fans out by design -- a user who played three
+      games appears against all three -- so impressions summed across games exceed
+      total impressions. Use agg_ad_delivery_daily for totals.
+    columns:
+      - name: activity_date
+        tests: [not_null]
+      - name: internal_game_id
+        tests: [not_null]
+      - name: impressions
+        tests: [not_null, non_negative]
+      - name: reached_players
+        tests: [not_null, non_negative]
+      - name: spend_usd
+        tests: [not_null, non_negative]
+      - name: clicks
+        tests: [not_null, non_negative]
+      - name: rewarded_quests
+        tests: [not_null, non_negative]
+      - name: conversions
+        tests: [not_null, non_negative]
+      - name: ctr_pct
+        tests: [non_negative]
+      - name: reward_rate_pct
+        tests: [non_negative]
+      - name: roas
+        tests: [non_negative]
+
+  - name: mart_game_intel_feed_quality
+    description: >
+      One row per snapshot date saying whether the market feed is fit to report on:
+      restatement rate, modelled share, withheld-revenue share, rank sentinels, and
+      freshness measured against the latest publication the pipeline has seen rather
+      than against the clock.
+    columns:
+      - name: snapshot_date
+        tests: [not_null, unique]
+      - name: grain_rows
+        tests: [not_null, non_negative]
+      - name: restated_pct
+        tests: [not_null, non_negative]
+      - name: modeled_pct
+        tests: [not_null, non_negative]
+      - name: is_reportable
+        tests: [not_null]
+      - name: is_within_freshness_sla
+        tests: [not_null]

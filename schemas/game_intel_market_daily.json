@@ -1,0 +1,62 @@
+[
+  {
+    "name": "snapshot_id",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "snapshot_date",
+    "type": "DATE",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "provider_game_key",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "country",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "platform",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "est_downloads",
+    "type": "INT64",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "est_dau",
+    "type": "INT64",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "est_revenue_usd",
+    "type": "NUMERIC",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "category_rank",
+    "type": "INT64",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "estimate_basis",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "revision",
+    "type": "INT64",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "provider_ingest_ts",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE"
+  }
+]

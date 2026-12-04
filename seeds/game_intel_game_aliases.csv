@@ -1,0 +1,5 @@
+internal_game_id,provider_game_key,alias_reason,added_on
+cs2,sg_1004,provider spells the full retail title; internal slug is the community abbreviation,2026-12-03
+league,sg_1005,internal slug drops the two trailing words of the retail title,2026-12-03
+tft,sg_1006,internal slug is an initialism of the retail title,2026-12-03
+apex,sg_1007,internal slug drops the trailing word of the retail title,2026-12-03

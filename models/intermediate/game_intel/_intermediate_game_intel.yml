@@ -1,0 +1,34 @@
+version: 2
+
+models:
+  - name: int_game_intel_current
+    description: >
+      The current published estimate per market grain, highest revision wins, with
+      the first published value and the restatement size carried alongside. The
+      unique test on the grain is the one that matters: it is what proves the
+      revision dedupe works, and without it a restatement would silently
+      double-count every day it touched.
+    columns:
+      - name: snapshot_id
+        tests: [not_null, unique]
+      - name: current_revision
+        tests: [not_null, non_negative]
+      - name: publication_count
+        tests: [not_null]
+  - name: int_game_provider_match
+    description: >
+      Internal game_id resolved to the provider's game key by a deterministic
+      normalisation rule, then by a committed crosswalk for the titles the rule
+      cannot reach. Keeps every unmatched row on both sides; match_side records
+      which direction a row came from.
+    columns:
+      - name: match_method
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['exact_normalized', 'alias', 'unmatched']
+      - name: match_side
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['matched', 'internal_only', 'provider_only']

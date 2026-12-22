@@ -49,6 +49,14 @@ and disagree at different rates. `mart_measurement_parity` reconciles the two
 surfaces; `mart_mmp_surface_health` says whether a gap is a real attribution difference
 or the partner's pipeline misbehaving.
 
+**Device telemetry and audience segmentation.** The inventory is the device itself, so
+the fleet is modelled as a first-class source: hardware class, OS build, market, and
+foreground minutes by app category. Behavioural and hardware segments are defined in a
+seed rather than in SQL, and **telemetry consent is a gate applied before any rule is
+evaluated** — a non-consented device stays ad-eligible and monetized, and never enters a
+sellable segment. A singular test asserts that against the published mart.
+See `docs/11_audience_segmentation_spec.md`.
+
 **ML inputs.** Features and labels at bid grain — every candidate the auction
 considered, not just the winners — built strictly from information available at request
 time, with labels that mature at three different speeds and a training set that refuses

@@ -1,0 +1,72 @@
+// Power BI measures for the HP-shaped audience and monetization model.
+//
+// Every rate here is written as DIVIDE(SUM(x), SUM(y)) rather than as an average
+// of a pre-computed per-row rate. Averaging a rate weights a day with eleven
+// impressions the same as a day with eleven thousand, which is the single most
+// common way a correct warehouse produces a wrong dashboard.
+
+Revenue = SUM ( fct_segment_delivery[revenue_usd] )
+
+Impressions = SUM ( fct_segment_delivery[impressions] )
+
+Clicks = SUM ( fct_segment_delivery[clicks] )
+
+Conversions = SUM ( fct_segment_delivery[attributed_conversions] )
+
+Conversion Value = SUM ( fct_segment_delivery[conversion_value_usd] )
+
+CTR % =
+DIVIDE ( [Clicks], [Impressions] ) * 100
+
+eCPM =
+DIVIDE ( [Revenue], [Impressions] ) * 1000
+
+CPA =
+DIVIDE ( [Revenue], [Conversions] )
+
+ROAS =
+DIVIDE ( [Conversion Value], [Revenue] )
+
+// Reach is a distinct count over a day, so it cannot be summed across days.
+// Summing it would count a device that was reached on Monday and Tuesday twice
+// and report more reached devices than exist in the segment.
+Reached Devices (Avg Daily) =
+AVERAGEX (
+    VALUES ( dim_date[activity_date] ),
+    CALCULATE ( SUM ( fct_audience_reach[reached_devices] ) )
+)
+
+Addressable Devices =
+CALCULATE (
+    MAX ( fct_audience_reach[addressable_devices] ),
+    ALLEXCEPT ( fct_audience_reach, dim_audience_segments[segment_key] )
+)
+
+Reach % =
+DIVIDE ( [Reached Devices (Avg Daily)], [Addressable Devices] ) * 100
+
+Avg Frequency =
+DIVIDE (
+    SUM ( fct_audience_reach[impressions] ),
+    SUM ( fct_audience_reach[reached_devices] )
+)
+
+// Fleet-side measures, from the monetization table rather than the segment one,
+// because that table includes non-consented devices.
+Fleet Revenue = SUM ( fct_device_monetization[revenue_usd] )
+
+Revenue per Device =
+DIVIDE ( [Fleet Revenue], SUM ( fct_device_monetization[monetized_devices] ) )
+
+Consent Rate % =
+DIVIDE (
+    SUM ( fct_device_monetization[consented_devices] ),
+    SUM ( fct_device_monetization[fleet_devices] )
+) * 100
+
+Revenue MoM % =
+VAR Current = [Revenue]
+VAR Prior =
+    CALCULATE ( [Revenue], DATEADD ( dim_date[activity_date], -1, MONTH ) )
+RETURN
+    DIVIDE ( Current - Prior, Prior ) * 100

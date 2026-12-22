@@ -1,0 +1,54 @@
+version: 2
+
+models:
+  - name: stg_device_profiles
+    description: >
+      One row per device: hardware class, OS build, market, and telemetry consent.
+      Keyed to the same device population as stg_ads_device_identities, so the ad
+      side and the device side join on device_id without a crosswalk.
+    columns:
+      - name: device_id
+        description: Device identifier, shared with the ad feeds.
+        tests: [not_null, unique]
+      - name: form_factor
+        tests:
+          - accepted_values:
+              values: ['laptop', 'desktop', 'tablet']
+      - name: tier
+        tests:
+          - accepted_values:
+              values: ['premium', 'mainstream']
+      - name: memory_gb
+        tests: [not_null]
+      - name: country
+        tests: [not_null]
+      - name: has_telemetry_consent
+        description: >
+          False means the device is ad-eligible but segmentation-ineligible. It is
+          never a reason to drop the row; the audience layer filters on it.
+        tests: [not_null]
+
+  - name: stg_device_telemetry_daily
+    description: >
+      Foreground minutes and session count per device, day and app category.
+      Only consented devices produce rows here.
+    columns:
+      - name: device_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_device_profiles')
+              field: device_id
+      - name: activity_date
+        tests: [not_null]
+      - name: app_category
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['video', 'gaming', 'productivity', 'creative', 'shopping', 'education', 'browsing']
+      - name: foreground_minutes
+        tests:
+          - not_null
+          - non_negative
+      - name: session_count
+        tests: [not_null, non_negative]

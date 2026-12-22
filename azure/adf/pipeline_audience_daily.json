@@ -1,0 +1,78 @@
+{
+  "name": "pl_audience_daily",
+  "properties": {
+    "description": "Nightly build of the device-telemetry and audience layer. Lands the raw device feeds in ADLS Gen2, runs the dbt project in a container, then publishes the audience marts for Power BI. Mirrors the GitHub Actions job in .github/workflows/ci.yml so the same pipeline is defined once per platform rather than drifting between them.",
+    "activities": [
+      {
+        "name": "CopyDeviceProfilesToLake",
+        "type": "Copy",
+        "dependsOn": [],
+        "policy": { "timeout": "0.01:00:00", "retry": 2, "retryIntervalInSeconds": 60 },
+        "typeProperties": {
+          "source": { "type": "DelimitedTextSource", "storeSettings": { "type": "AzureBlobFSReadSettings", "recursive": true, "wildcardFileName": "*.csv.gz" } },
+          "sink": { "type": "ParquetSink", "storeSettings": { "type": "AzureBlobFSWriteSettings" } },
+          "enableStaging": false,
+          "validateDataConsistency": true
+        },
+        "inputs": [{ "referenceName": "ds_device_profiles_raw", "type": "DatasetReference" }],
+        "outputs": [{ "referenceName": "ds_device_profiles_parquet", "type": "DatasetReference" }]
+      },
+      {
+        "name": "CopyTelemetryToLake",
+        "type": "Copy",
+        "dependsOn": [],
+        "policy": { "timeout": "0.02:00:00", "retry": 2, "retryIntervalInSeconds": 60 },
+        "typeProperties": {
+          "source": { "type": "DelimitedTextSource", "storeSettings": { "type": "AzureBlobFSReadSettings", "recursive": true, "wildcardFileName": "*.csv.gz" } },
+          "sink": { "type": "ParquetSink", "storeSettings": { "type": "AzureBlobFSWriteSettings" } },
+          "validateDataConsistency": true
+        },
+        "inputs": [{ "referenceName": "ds_device_telemetry_raw", "type": "DatasetReference" }],
+        "outputs": [{ "referenceName": "ds_device_telemetry_parquet", "type": "DatasetReference" }]
+      },
+      {
+        "name": "RunDbtBuild",
+        "type": "Custom",
+        "description": "dbt build against the warehouse. Fails the pipeline on any failing test, including the consent assertion, so a governance failure stops the publish rather than being reported after it.",
+        "dependsOn": [
+          { "activity": "CopyDeviceProfilesToLake", "dependencyConditions": ["Succeeded"] },
+          { "activity": "CopyTelemetryToLake", "dependencyConditions": ["Succeeded"] }
+        ],
+        "policy": { "timeout": "0.01:30:00", "retry": 0 },
+        "typeProperties": {
+          "command": "dbt build --profiles-dir . --target azure",
+          "resourceLinkedService": { "referenceName": "ls_batch_account", "type": "LinkedServiceReference" }
+        }
+      },
+      {
+        "name": "ExportPowerBiDataset",
+        "type": "Custom",
+        "description": "Writes the Power BI star schema. Runs only after dbt build succeeds, so a report refresh can never read a half-published mart.",
+        "dependsOn": [{ "activity": "RunDbtBuild", "dependencyConditions": ["Succeeded"] }],
+        "policy": { "timeout": "0.00:30:00", "retry": 1 },
+        "typeProperties": {
+          "command": "python scripts/export_powerbi_dataset.py",
+          "resourceLinkedService": { "referenceName": "ls_batch_account", "type": "LinkedServiceReference" }
+        }
+      },
+      {
+        "name": "RefreshPowerBiDataset",
+        "type": "WebActivity",
+        "dependsOn": [{ "activity": "ExportPowerBiDataset", "dependencyConditions": ["Succeeded"] }],
+        "policy": { "timeout": "0.00:20:00", "retry": 1 },
+        "typeProperties": {
+          "method": "POST",
+          "url": "@concat('https://api.powerbi.com/v1.0/myorg/groups/', pipeline().parameters.powerBiWorkspaceId, '/datasets/', pipeline().parameters.powerBiDatasetId, '/refreshes')",
+          "body": { "notifyOption": "MailOnFailure" },
+          "authentication": { "type": "MSI", "resource": "https://analysis.windows.net/powerbi/api" }
+        }
+      }
+    ],
+    "parameters": {
+      "runDate": { "type": "String", "defaultValue": "@utcnow('yyyy-MM-dd')" },
+      "powerBiWorkspaceId": { "type": "String" },
+      "powerBiDatasetId": { "type": "String" }
+    },
+    "annotations": ["audience", "device-telemetry", "nightly"]
+  }
+}

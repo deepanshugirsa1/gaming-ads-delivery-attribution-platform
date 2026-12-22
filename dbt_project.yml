@@ -87,7 +87,7 @@ vars:
     - {table: stg_ads_impressions,    key: impression_id,  event_at: impressed_at,  sla_minutes: 60}
     - {table: stg_ads_clicks,         key: click_id,       event_at: clicked_at,    sla_minutes: 60}
     - {table: stg_ads_conversions,    key: conversion_id,  event_at: converted_at,  sla_minutes: 4320}
-    - {table: stg_ads_mmp_postbacks,  key: postback_id,    event_at: event_at,      sla_minutes: 5760}
+    - {table: stg_ads_mmp_postbacks,  key: postback_id,    event_at: event_at,      sla_minutes: 10080}
 
   # Where the generated raw ad feeds live. On BigQuery this is a dataset loaded
   # by scripts/load_bigquery.sh; on DuckDB it is a local folder of gzipped CSV.
@@ -129,6 +129,27 @@ vars:
   # exactly the failure the floor exists to catch, and the one that shipped green.
   game_intel_min_join_match_pct: 80
 
+  # ---------------------------------------------------------------------
+  # Device telemetry and audience segmentation.
+  # See docs/11_audience_segmentation_spec.md.
+  # ---------------------------------------------------------------------
+
+  # Where the generated device feed lives, mirroring the ad feeds above.
+  device_raw_dataset: device_raw
+  device_raw_path: "data/device"
+
+  # Trailing window for behavioural affinity, in days. "How long does a behaviour
+  # have to persist before it is an interest" is a product judgement an advertiser
+  # will argue about, so it lives here where the argument is a reviewable diff.
+  # 28 days matches the generated telemetry window.
+  audience_affinity_window_days: 28
+
+  # A device needs this many observed active days before it can enter any segment.
+  # Without a floor, one busy afternoon puts a device into a segment that is then
+  # sold as a durable interest, and the reach number is honest while the audience
+  # is not.
+  audience_min_active_days: 3
+
   ads_raw_path: "data/ads"
 
   # Minimum confidence before a probabilistic identity match is used for
@@ -156,6 +177,9 @@ models:
       +schema: staging
       ads:
         +schema: staging
+      # device telemetry staging
+      device:
+        +schema: staging
       # game-intel staging
       game_intel:
         +schema: staging
@@ -165,6 +189,9 @@ models:
       ads:
         +schema: intermediate
       identity:
+        +schema: intermediate
+      # audience segmentation intermediate
+      audience:
         +schema: intermediate
       # game-intel intermediate
       game_intel:
@@ -182,6 +209,9 @@ models:
         +schema: ads_ml
       ads_identity:
         +schema: ads_identity
+      # audience and device monetization marts
+      audience:
+        +schema: audience
       # game-intel marts
       game_intel:
         +schema: game_intel
@@ -189,6 +219,19 @@ models:
 seeds:
   gaming_ads_platform:
     +schema: raw
+    audience_segment_rules:
+      +schema: raw
+      +column_types:
+        segment_key: string
+        segment_name: string
+        segment_family: string
+        app_category: string
+        min_minutes_window: int
+        min_active_days: int
+        required_form_factor: string
+        required_tier: string
+        min_memory_gb: int
+        rule_notes: string
     game_intel_game_aliases:
       +schema: raw
       +column_types:

@@ -135,6 +135,11 @@ class Stub:
             return f"`proj.{self.vars['ads_raw_dataset']}.{table_name}`"
         return f"read_csv_auto('{self.vars['ads_raw_path']}/{table_name}/*.csv.gz', all_varchar=true)"
 
+    def device_raw(self, table_name):
+        if self.target_type == "bigquery":
+            return f"`proj.{self.vars['device_raw_dataset']}.{table_name}`"
+        return f"read_csv_auto('{self.vars['device_raw_path']}/{table_name}/*.csv.gz', all_varchar=true)"
+
     def game_intel_raw(self, table_name):
         if self.target_type == "bigquery":
             return f"`proj.{self.vars['game_intel_raw_dataset']}.{table_name}`"
@@ -194,6 +199,7 @@ def build_env(target_type: str, project_vars: dict, refs_seen: list):
         pctl=stub.pctl,
         decimal6=stub.decimal6,
         ads_raw=stub.ads_raw,
+        device_raw=stub.device_raw,
         game_intel_raw=stub.game_intel_raw,
         normalize_game_name=stub.normalize_game_name,
         log=lambda *a, **k: "",

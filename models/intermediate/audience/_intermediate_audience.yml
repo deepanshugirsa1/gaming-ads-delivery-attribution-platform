@@ -1,0 +1,41 @@
+version: 2
+
+models:
+  - name: int_device_category_affinity
+    description: >
+      Trailing-window foreground minutes, sessions and active days per device and
+      app category. The window is anchored to the newest telemetry date in the feed.
+    columns:
+      - name: device_id
+        tests: [not_null]
+      - name: foreground_minutes_window
+        tests: [not_null, non_negative]
+      - name: active_days_window
+        tests: [not_null, non_negative]
+
+  - name: int_device_audience_profile
+    description: >
+      One row per device with the attributes a segment rule can test, the resolved
+      owner where identity found one, and the eligibility flag that consent and
+      observed activity together produce.
+    columns:
+      - name: device_id
+        tests: [not_null, unique]
+      - name: has_telemetry_consent
+        tests: [not_null]
+      - name: is_segmentation_eligible
+        tests: [not_null]
+
+  - name: int_user_primary_device
+    description: >
+      One device per resolved user, chosen by observed sessions with device_id as a
+      stable tiebreaker. Exists because impressions are logged at user grain and
+      telemetry at device grain; without the collapse every impression would be
+      multiplied by the user's device count.
+    columns:
+      - name: user_id
+        tests: [not_null, unique]
+      - name: primary_device_id
+        tests: [not_null]
+      - name: devices_for_user
+        tests: [not_null, non_negative]

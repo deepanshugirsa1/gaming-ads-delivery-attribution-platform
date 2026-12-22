@@ -26,3 +26,10 @@ game_intel_validation.json
 # Tableau extracts are generated from the marts by
 # scripts/export_tableau_extracts.py. Regenerated output, not source.
 tableau/extracts/*.csv
+
+# Power BI star-schema export, written by scripts/export_powerbi_dataset.py from
+# the built marts. Regenerated output, not source. The measures, the column
+# contract and the build instructions ARE committed -- they are the reviewable
+# part. See powerbi/README.md for why no .pbix is checked in.
+powerbi/data/*.csv
+powerbi/export_manifest.json

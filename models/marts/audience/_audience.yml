@@ -1,0 +1,101 @@
+version: 2
+
+models:
+  - name: dim_audience_segments
+    description: >
+      The sellable segment catalogue, built from the audience_segment_rules seed.
+      segment_definition renders the rule in words so the warehouse, not a slide,
+      is the answer to "what counts as a video streamer".
+    columns:
+      - name: segment_key
+        tests: [not_null, unique]
+      - name: segment_name
+        tests: [not_null]
+      - name: segment_family
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['behavioural', 'hardware']
+      - name: segment_definition
+        tests: [not_null]
+
+  - name: fct_device_segment_membership
+    description: >
+      One row per device per segment it qualifies for. Consent and observed
+      activity are applied once, before either rule family is evaluated.
+    columns:
+      - name: device_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_device_profiles')
+              field: device_id
+      - name: segment_key
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_audience_segments')
+              field: segment_key
+      - name: qualifying_minutes
+        tests: [not_null, non_negative]
+      - name: qualifying_active_days
+        tests: [not_null, non_negative]
+
+  - name: mart_audience_reach_daily
+    description: >
+      Segment by day: addressable devices, devices actually reached, frequency and
+      eCPM. Addressable counts the whole segment; reached counts only devices that
+      saw an impression, so unsold inventory is visible rather than invisible.
+    columns:
+      - name: activity_date
+        tests: [not_null]
+      - name: segment_key
+        tests: [not_null]
+      - name: addressable_devices
+        tests: [not_null, non_negative]
+      - name: reached_devices
+        tests: [not_null, non_negative]
+      - name: impressions
+        tests: [not_null, non_negative]
+      - name: revenue_usd
+        tests: [non_negative]
+
+  - name: mart_segment_delivery_performance
+    description: >
+      Segment by campaign by day: impressions, clicks, network revenue, attributed
+      conversions and ROAS. Conversions come from fct_attributed_conversions, so the
+      attribution window and identity rules apply here unchanged.
+    columns:
+      - name: activity_date
+        tests: [not_null]
+      - name: campaign_id
+        tests: [not_null]
+      - name: segment_key
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_audience_segments')
+              field: segment_key
+      - name: impressions
+        tests: [not_null, non_negative]
+      - name: revenue_usd
+        tests: [non_negative]
+      - name: attributed_conversions
+        tests: [not_null, non_negative]
+
+  - name: mart_device_monetization_daily
+    description: >
+      Device class by day: what the fleet earns, split by form factor and tier.
+      Includes non-consented devices, which are ad-eligible and unsegmentable;
+      consent_rate_pct makes that population visible.
+    columns:
+      - name: activity_date
+        tests: [not_null]
+      - name: form_factor
+        tests: [not_null]
+      - name: fleet_devices
+        tests: [not_null, non_negative]
+      - name: revenue_usd
+        tests: [non_negative]
+      - name: consent_rate_pct
+        tests: [not_null]

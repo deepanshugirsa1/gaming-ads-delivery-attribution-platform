@@ -1,0 +1,9 @@
+segment_key,segment_name,segment_family,app_category,min_minutes_window,min_active_days,required_form_factor,required_tier,min_memory_gb,rule_notes
+video_streamers,Video Streamers,behavioural,video,180,8,,,,Heavy on-device video viewing in the trailing window
+pc_gamers,PC Gamers,behavioural,gaming,240,8,,,,Sustained gaming foreground time
+productivity_pros,Productivity Professionals,behavioural,productivity,300,10,,,,Office and productivity software is the dominant daily use
+creative_pros,Creative Professionals,behavioural,creative,180,6,,,,Design and media creation tools used regularly
+active_shoppers,Active Shoppers,behavioural,shopping,45,4,,,,Repeated shopping sessions rather than one large visit
+students,Students,behavioural,education,120,6,,,,Education and courseware use across multiple days
+premium_laptops,Premium Laptops,hardware,,0,3,laptop,premium,16,Hardware segment: premium laptop with 16GB or more
+desktop_power,Desktop Power Users,hardware,,0,3,desktop,premium,16,Hardware segment: premium desktop with 16GB or more

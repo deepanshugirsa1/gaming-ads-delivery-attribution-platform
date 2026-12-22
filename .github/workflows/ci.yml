@@ -54,6 +54,11 @@ jobs:
       - name: Generate third-party market feed
         run: python generate_game_intel.py --seed 42
 
+      # Device telemetry is keyed to the ad feed's device population, so it has to
+      # be generated after the ad events and before dbt build.
+      - name: Generate device telemetry feed
+        run: python generate_device_telemetry.py --seed 42
+
       - name: Validate generated data
         run: python scripts/validate_generated_data.py
 
@@ -80,6 +85,11 @@ jobs:
       - name: Export Tableau extracts
         run: python scripts/export_tableau_extracts.py --target duckdb
 
+      # Same contract check for the Power BI hand-off: a renamed mart column should
+      # break the build, not the report.
+      - name: Export Power BI dataset
+        run: python scripts/export_powerbi_dataset.py
+
       - name: Upload reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -93,5 +103,6 @@ jobs:
             attribution_validation.json
             identity_validation.json
             target/run_results.json
+            powerbi/export_manifest.json
           if-no-files-found: warn
           retention-days: 14
